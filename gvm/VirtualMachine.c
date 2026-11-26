@@ -513,16 +513,135 @@ TEST_STATIC void runInstruction(Machine *machine, Instr instr) {
     break;
   }
 
-  case GBC_OP_NOT:
+  case GBC_OP_NOT: {
+    Register *regA = instrT2RegA(machine, instr);
+    const Register *regB = instrT2RegB(machine, instr);
+
+    regA->valu = ~regB->valu;
+    regA->type = regB->type;
     break;
-  case GBC_OP_AND:
+  }
+
+  case GBC_OP_AND: {
+    Register *regA = instrT3RegA(machine, instr);
+    const Register *regB = instrT3RegB(machine, instr);
+    const Register *regC = instrT3RegC(machine, instr);
+
+    regA->valu = regB->valu & regC->valu;
+    regA->type = regB->type;
     break;
-  case GBC_OP_OR:
+  }
+
+  case GBC_OP_OR: {
+    Register *regA = instrT3RegA(machine, instr);
+    const Register *regB = instrT3RegB(machine, instr);
+    const Register *regC = instrT3RegC(machine, instr);
+
+    regA->valu = regB->valu | regC->valu;
+    regA->type = regB->type;
     break;
-  case GBC_OP_XOR:
+  }
+  case GBC_OP_XOR: {
+    Register *regA = instrT3RegA(machine, instr);
+    const Register *regB = instrT3RegB(machine, instr);
+    const Register *regC = instrT3RegC(machine, instr);
+
+    regA->valu = regB->valu ^ regC->valu;
+    regA->type = regB->type;
     break;
-  case GBC_OP_SHIFT:
+  }
+
+  case GBC_OP_SHFTI: {
+    Register *regA = instrT2RegA(machine, instr);
+    const uint32_t func = instrFunc(instr);
+    const Register *regB = instrT2RegB(machine, instr);
+    const uint32_t imm = instrT2Imm(instr);
+
+    switch (func) {
+    case 0:
+      switch (regB->type) {
+      case RT_uint:
+        regA->type = RT_uint;
+        regA->valu = regB->valu << imm;
+        break;
+      case RT_int:
+        regA->type = RT_int;
+        regA->vali = regB->vali << imm;
+        break;
+      case RT_float:
+        exitBadInstruction("Invalid attempt to run SHFTI on float registers");
+        break;
+      }
+
+      break;
+    case 1:
+      switch (regB->type) {
+      case RT_uint:
+        regA->type = RT_uint;
+        regA->valu = regB->valu >> imm;
+        break;
+      case RT_int:
+        regA->type = RT_int;
+        regA->vali = regB->vali >> imm;
+        break;
+      case RT_float:
+        exitBadInstruction("Invalid attempt to run SHFTI on float registers");
+        break;
+      }
+
+      break;
+    default:
+      exitBadInstruction("Invalid SHFTI func value %u", func);
+    }
+
     break;
+  }
+
+  case GBC_OP_SHFT: {
+    const uint32_t func = instrFunc(instr);
+    Register *regA = instrT3RegA(machine, instr);
+    const Register *regB = instrT3RegB(machine, instr);
+    const Register *regC = instrT3RegC(machine, instr);
+
+    switch (func) {
+    case 0:
+      switch (regB->type) {
+      case RT_uint:
+        regA->type = RT_uint;
+        regA->valu = regB->valu << regC->valu;
+        break;
+      case RT_int:
+        regA->type = RT_int;
+        regA->vali = regB->vali << regC->valu;
+        break;
+      case RT_float:
+        exitBadInstruction("Invalid attempt to run SHFT on float registers");
+        break;
+      }
+
+      break;
+    case 1:
+      switch (regB->type) {
+      case RT_uint:
+        regA->type = RT_uint;
+        regA->valu = regB->valu >> regC->valu;
+        break;
+      case RT_int:
+        regA->type = RT_int;
+        regA->vali = regB->vali >> regC->valu;
+        break;
+      case RT_float:
+        exitBadInstruction("Invalid attempt to run SHFT on float registers");
+        break;
+      }
+
+      break;
+    default:
+      exitBadInstruction("Invalid SHFT func value %u", func);
+    }
+
+    break;
+  }
   case GBC_OP_LT:
     break;
   case GBC_OP_LE:

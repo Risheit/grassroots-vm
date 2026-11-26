@@ -7,14 +7,14 @@
 static const MemOffset uint8Address = 0xAE;
 
 TEST(runLOADR, Machine *machine) {
-  static const Instr loadrImm0 = GBC_createT2Instr(GBC_OP_LOADR, 1, 2, 0);
-  static const Instr loadrImm1 = GBC_createT2Instr(GBC_OP_LOADR, 1, 2, 1);
-  static const Instr loadrImm2 = GBC_createT2Instr(GBC_OP_LOADR, 1, 2, 2);
-  static const Instr loadrImm3 = GBC_createT2Instr(GBC_OP_LOADR, 1, 2, 3);
-  static const Instr loadrImm4 = GBC_createT2Instr(GBC_OP_LOADR, 1, 2, 4);
-  static const Instr loadrImm5 = GBC_createT2Instr(GBC_OP_LOADR, 1, 2, 5);
-  static const Instr loadrImm6 = GBC_createT2Instr(GBC_OP_LOADR, 1, 2, 6);
-  static const Instr loadrImm7 = GBC_createT2Instr(GBC_OP_LOADR, 1, 2, 7);
+  static const Instr loadrImm0 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 0);
+  static const Instr loadrImm1 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 1);
+  static const Instr loadrImm2 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 2);
+  static const Instr loadrImm3 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 3);
+  static const Instr loadrImm4 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 4);
+  static const Instr loadrImm5 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 5);
+  static const Instr loadrImm6 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 6);
+  static const Instr loadrImm7 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 7);
 
   Register *regDest = getRegister(machine, 1);
   Register *regSource = getRegister(machine, 2);
@@ -349,6 +349,104 @@ TEST(zeroRegNotModifiable, Machine *machine) {
   IS_TRUE(regZero->type == RT_uint);
 }
 
+TEST(runSHFTI, Machine *machine) {
+  const uint64_t initial = 0x9001000000000000;
+  const uint64_t leftShiftExp = 0x8008000000000000;
+  const uint64_t rightShiftUintExp = 0x1001000000000000;
+  const int64_t rightShiftIntExp = 0xF001000000000000;
+
+  Register *regA = getRegister(machine, 1);
+  Register *regB = getRegister(machine, 2);
+
+  regB->type = RT_uint;
+  regB->valu = initial;
+
+  // Check shifts on uint
+
+  runInstruction(machine, GBC_createT2Instr(GBC_OP_SHFTI, 0, 1, 2, 3));
+  IS_TRUE(regA->type == RT_uint);
+  IS_TRUE(regA->valu == leftShiftExp);
+  IS_TRUE(regB->type == RT_uint);
+  IS_TRUE(regB->valu = initial);
+
+  runInstruction(
+      machine, GBC_createT2Instr(GBC_OP_SHFTI, 1, 1, 1, 3)); // Run on 'A again
+  IS_TRUE(regA->type == RT_uint);
+  IS_TRUE(regA->valu == rightShiftUintExp);
+
+  // Check shifts on int
+
+  regB->type = RT_int;
+  runInstruction(machine, GBC_createT2Instr(GBC_OP_SHFTI, 0, 1, 2, 3));
+  IS_TRUE(regA->type == RT_int);
+  IS_TRUE(regA->vali == (int64_t)leftShiftExp);
+  IS_TRUE(regB->type == RT_int);
+  IS_TRUE(regB->vali == (int64_t)initial);
+
+  runInstruction(
+      machine, GBC_createT2Instr(GBC_OP_SHFTI, 1, 1, 1, 3)); // Run on 'A again
+  IS_TRUE(regA->type == RT_int);
+  IS_TRUE(regA->vali == rightShiftIntExp);
+
+  // Check fail on float
+
+  regB->type = RT_float;
+  IS_NONZERO_EXIT(
+      runInstruction(machine, GBC_createT2Instr(GBC_OP_SHFTI, 0, 1, 2, 3)),
+      EXIT_BAD_INSTR);
+}
+
+TEST(runSHFT, Machine *machine) {
+  const uint64_t initial = 0x9001000000000000;
+  const uint64_t leftShiftExp = 0x8008000000000000;
+  const uint64_t rightShiftUintExp = 0x1001000000000000;
+  const int64_t rightShiftIntExp = 0xF001000000000000;
+
+  Register *regA = getRegister(machine, 1);
+  Register *regB = getRegister(machine, 2);
+  Register *regC = getRegister(machine, 3);
+
+  regB->type = RT_uint;
+  regB->valu = initial;
+
+  regC->type = RT_uint;
+  regC->valu = 3;
+
+  // Check shifts on uint
+
+  runInstruction(machine, GBC_createT3Instr(GBC_OP_SHFT, 0, 1, 2, 3));
+  IS_TRUE(regA->type == RT_uint);
+  IS_TRUE(regA->valu == leftShiftExp);
+  IS_TRUE(regB->type == RT_uint);
+  IS_TRUE(regB->valu == initial);
+
+  runInstruction(machine,
+                 GBC_createT3Instr(GBC_OP_SHFT, 1, 1, 1, 3)); // Run on 'A again
+  IS_TRUE(regA->type == RT_uint);
+  IS_TRUE(regA->valu == rightShiftUintExp);
+
+  // Check shifts on int
+
+  regB->type = RT_int;
+  runInstruction(machine, GBC_createT3Instr(GBC_OP_SHFT, 0, 1, 2, 3));
+  IS_TRUE(regA->type == RT_int);
+  IS_TRUE(regA->vali == (int64_t)leftShiftExp);
+  IS_TRUE(regB->type == RT_int);
+  IS_TRUE(regB->vali == (int64_t)initial);
+
+  runInstruction(machine,
+                 GBC_createT3Instr(GBC_OP_SHFT, 1, 1, 1, 3)); // Run on 'A again
+  IS_TRUE(regA->type == RT_int);
+  IS_TRUE(regA->vali == rightShiftIntExp);
+
+  // Check fail on float
+
+  regB->type = RT_float;
+  IS_NONZERO_EXIT(
+      runInstruction(machine, GBC_createT3Instr(GBC_OP_SHFT, 0, 1, 2, 3)),
+      EXIT_BAD_INSTR);
+}
+
 int main(int argc, char **argv) {
   INIT(argc, argv);
 
@@ -369,6 +467,9 @@ int main(int argc, char **argv) {
   RUN(runMUL, machine);
   RUN(runDIV, machine);
   RUN(runMOD, machine);
+
+  RUN(runSHFTI, machine);
+  RUN(runSHFT, machine);
 
   CONCLUDE();
 }

@@ -59,13 +59,13 @@ typedef int64_t PageIndex;
 #define GBC_T1_IMM_SHIFT 16
 #define GBC_T1_REG_A_SHIFT 8
 
-// Type 2: immediate:10 | 'B:8 | 'A:8 | opcode:6
-#define GBC_T2_IMM_MASK 0xFFC00000
-#define GBC_T2_REG_A_MASK 0x00003FC0
-#define GBC_T2_REG_B_MASK 0x003FC000
-#define GBC_T2_IMM_SHIFT 22
-#define GBC_T2_REG_A_SHIFT 6
-#define GBC_T2_REG_B_SHIFT 14
+// Type 2: immediate:8 | 'B:8 | 'A:8 | func:2 | opcode:6
+#define GBC_T2_IMM_MASK 0xFF000000
+#define GBC_T2_REG_A_MASK 0x0000FF00
+#define GBC_T2_REG_B_MASK 0x00FF0000
+#define GBC_T2_IMM_SHIFT 24
+#define GBC_T2_REG_A_SHIFT 8
+#define GBC_T2_REG_B_SHIFT 16
 
 // Type 3: 'C:8 | 'B:8 | 'A:8 | func:2 | opcode:6
 #define GBC_T3_REG_A_MASK 0x0000FF00
@@ -89,7 +89,7 @@ typedef int64_t PageIndex;
 #define GBC_OP_AND 0x0B
 #define GBC_OP_OR 0x0C
 #define GBC_OP_XOR 0x0D
-#define GBC_OP_SHIFT 0x0E
+#define GBC_OP_SHFTI 0x0E
 #define GBC_OP_LT 0x0F
 #define GBC_OP_LE 0x10
 #define GBC_OP_EQ 0x11
@@ -100,6 +100,7 @@ typedef int64_t PageIndex;
 #define GBC_OP_MOVEI 0x16
 #define GBC_OP_TYPE 0x17
 #define GBC_OP_EXIT 0x18
+#define GBC_OP_SHFT 0x19
 
 // Instruction creation macros - For testing purposes
 
@@ -107,8 +108,8 @@ typedef int64_t PageIndex;
   ((opcode) | ((func) << GBC_FUNC_SHIFT) | ((regA) << GBC_T1_REG_A_SHIFT) |    \
    ((imm) << GBC_T1_IMM_SHIFT))
 
-#define GBC_createT2Instr(opcode, regA, regB, imm)                             \
-  ((opcode) | ((regA) << GBC_T2_REG_A_SHIFT) |                                 \
+#define GBC_createT2Instr(opcode, func, regA, regB, imm)                       \
+  ((opcode) | ((func) << GBC_FUNC_SHIFT) | ((regA) << GBC_T2_REG_A_SHIFT) |    \
    ((regB) << GBC_T2_REG_B_SHIFT) | ((imm) << GBC_T2_IMM_SHIFT))
 
 #define GBC_createT3Instr(opcode, func, regA, regB, regC)                      \

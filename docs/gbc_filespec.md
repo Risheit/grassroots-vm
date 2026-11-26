@@ -314,8 +314,8 @@ Type 2 instructions take in 2 registers as arguments.
 They are defined as follows:
 
 ```
-    31             21     13     5        0
-   | immediate:10 | 'B:8 | 'A:8 | opcode:6 |
+    31            23     15     7        5        0
+   | immediate:8 | 'B:8 | 'A:8 | func:2 | opcode:6 |
 ```
 
 #### Type 3 Instructions
@@ -347,7 +347,7 @@ The following table summarizes the current set of instructions.
 | 0x0b   | 3    | AND   | Logically AND the values of two registers.                         |
 | 0x0c   | 3    | OR    | Logically OR the values of two registers.                          |
 | 0x0d   | 3    | XOR   | Logically XOR the values of two registers.                         |
-| 0x0e   | 2    | SHIFT | Bitshift the value in register.                                    |
+| 0x0e   | 2    | SHFTI | Bitshift the value in register by an immediate.                    |
 | 0x0f   | 3    | LT    | Check if the value of a register is smaller than another.          |
 | 0x10   | 3    | LE    | Check if the value of a register is equal or smaller than another. |
 | 0x11   | 3    | EQ    | Check if the value of a register is equal to another.              |
@@ -355,9 +355,10 @@ The following table summarizes the current set of instructions.
 | 0x13   | 1    | POP   | Pop the value in a register off the stack.                         |
 | 0x14   | 1    | CALL  | Call a system call or dynamic function.                            |
 | 0x15   | 2    | MOVE  | Move a value into a register.                                      |
-| 0x16   | 1    | MOVEI | Move a value into a register.                                      |
+| 0x16   | 1    | MOVEI | Move an immediate value into a register.                           |
 | 0x17   | 3    | TYPE  | Cast the value of a register to another type.                      |
 | 0x18   | 1    | EXIT  | Exit the program.                                                  |
+| 0x19   | 3    | SHFT  | Bitshift the value in a register.                                  |
 
 #### `LOADR` Instruction
 
@@ -426,7 +427,27 @@ XOR 'A 'B 'C                == 'A := val('B) ^ val('C)
 
 Performs logical operations on target registers.
 All registers are read as raw bit values during these operations,
-regardless of register type.
+regardless of register type. The resulting register 'A is set to the type
+of the first argument register 'B. It is assumed that both 'B and 'C are the
+same type.
+
+#### `SHFT`, `SHFTI` Instructions
+
+```
+SHFT 0 'A 'B 'C             == 'A := val('B) << uint('C)
+SHFT 1 'A 'B 'C             == 'A := val('B) >> uint('C)
+SHFTI 0 'A 'B IMM:10        == 'A := val('B) << IMM:16
+SHFTI 1 'A 'B IMM:10        == 'A := val('B) >> IMM:16
+```
+
+Performs bitshift operations on target registers.
+Shifting does not wrap bits. Bits shifted past the ends of a register
+are discarded. Shifting does preserve sign based on register type. Shifts
+on signed integers will sign-extend, while unsigned integers
+are zero-extended.
+
+Bitshift operations on floats fail with an error.
+'C is always read as an unsigned int, regardless on current register type.
 
 #### `LT`, `LE`, `EQ` Instructions
 

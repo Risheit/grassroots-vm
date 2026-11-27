@@ -642,12 +642,62 @@ TEST_STATIC void runInstruction(Machine *machine, Instr instr) {
 
     break;
   }
-  case GBC_OP_LT:
+
+  case GBC_OP_LT: {
+    const Register *regA = instrT3RegA(machine, instr);
+    const Register *regB = instrT3RegB(machine, instr);
+
+    switch (regA->type) {
+    case RT_uint:
+      machine->rIf->valu = (uint64_t)(regA->valu < regB->valu);
+      break;
+    case RT_int:
+      machine->rIf->valu = (uint64_t)(regA->vali < regB->vali);
+      break;
+    case RT_float:
+      machine->rIf->valu = (uint64_t)(regA->valf < regB->valf);
+      break;
+    }
+
     break;
-  case GBC_OP_LE:
+  }
+
+  case GBC_OP_LE: {
+    const Register *regA = instrT3RegA(machine, instr);
+    const Register *regB = instrT3RegB(machine, instr);
+
+    switch (regA->type) {
+    case RT_uint:
+      machine->rIf->valu = (uint64_t)(regA->valu <= regB->valu);
+      break;
+    case RT_int:
+      machine->rIf->valu = (uint64_t)(regA->vali <= regB->vali);
+      break;
+    case RT_float:
+      machine->rIf->valu = (uint64_t)(regA->valf <= regB->valf);
+      break;
+    }
+
     break;
-  case GBC_OP_EQ:
+  }
+  case GBC_OP_EQ: {
+    const Register *regA = instrT3RegA(machine, instr);
+    const Register *regB = instrT3RegB(machine, instr);
+
+    switch (regA->type) {
+    case RT_uint:
+      machine->rIf->valu = (uint64_t)(regA->valu == regB->valu);
+      break;
+    case RT_int:
+      machine->rIf->valu = (uint64_t)(regA->vali == regB->vali);
+      break;
+    case RT_float:
+      machine->rIf->valu = (uint64_t)(regA->valf == regB->valf);
+      break;
+    }
+
     break;
+  }
   case GBC_OP_PUSH:
     break;
   case GBC_OP_POP:

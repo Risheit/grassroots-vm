@@ -4,24 +4,37 @@
 #include "std/testing.h"
 #include <stdint.h>
 
-static const MemOffset uint8Address = 0xAE;
+static void setUint(Register *reg, uint64_t val) {
+  reg->type = RT_uint;
+  reg->valu = val;
+}
+
+static void setInt(Register *reg, int64_t val) {
+  reg->type = RT_int;
+  reg->vali = val;
+}
+
+static void setFlt(Register *reg, double val) {
+  reg->type = RT_float;
+  reg->valf = val;
+}
 
 TEST(runLOADR, Machine *machine) {
-  static const Instr loadrImm0 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 0);
-  static const Instr loadrImm1 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 1);
-  static const Instr loadrImm2 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 2);
-  static const Instr loadrImm3 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 3);
-  static const Instr loadrImm4 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 4);
-  static const Instr loadrImm5 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 5);
-  static const Instr loadrImm6 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 6);
-  static const Instr loadrImm7 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 7);
+  const Instr loadrImm0 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 0);
+  const Instr loadrImm1 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 1);
+  const Instr loadrImm2 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 2);
+  const Instr loadrImm3 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 3);
+  const Instr loadrImm4 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 4);
+  const Instr loadrImm5 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 5);
+  const Instr loadrImm6 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 6);
+  const Instr loadrImm7 = GBC_createT2Instr(GBC_OP_LOADR, 0, 1, 2, 7);
+  const MemOffset uint8Address = 0xAE;
 
   Register *regDest = getRegister(machine, 1);
   Register *regSource = getRegister(machine, 2);
 
   // Manually set source register to point to address of uint8 in file
-  regSource->valu = uint8Address;
-  regSource->type = RT_uint;
+  setUint(regSource, uint8Address);
 
   runInstruction(machine, loadrImm0);
   IS_TRUE(regDest->type == RT_uint);
@@ -144,31 +157,28 @@ TEST(runADD, Machine *machine) {
   Register *regC = getRegister(machine, 3);
 
   // uint: 10 + 5 = 15
-  regA->valu = 0;
-  regB->type = RT_uint;
-  regB->valu = 10;
-  regC->type = RT_uint;
-  regC->valu = 5;
+  setFlt(regA, 0.0); // Not Uint type to check type casting
+  setUint(regB, 10);
+  setUint(regC, 5);
+
   runInstruction(machine, GBC_createT3Instr(GBC_OP_ADD, 0, 1, 2, 3));
   IS_TRUE(regA->type == RT_uint);
   IS_TRUE(regA->valu == regB->valu + regC->valu);
 
   // int: 10 + (-3) = 7
-  regA->vali = 0;
-  regB->type = RT_int;
-  regB->vali = 10;
-  regC->type = RT_int;
-  regC->vali = -3;
+  setUint(regA, 0);
+  setInt(regB, 10);
+  setInt(regC, -3);
+
   runInstruction(machine, GBC_createT3Instr(GBC_OP_ADD, 0, 1, 2, 3));
   IS_TRUE(regA->type == RT_int);
   IS_TRUE(regA->vali == regB->vali + regC->vali);
 
   // float: 3.14 + (-0.14) = 3.0
-  regA->valf = 0.0;
-  regB->type = RT_float;
-  regB->valf = 3.14;
-  regC->type = RT_float;
-  regC->valf = -0.14;
+  setUint(regA, 0);
+  setFlt(regB, 3.14);
+  setFlt(regC, -0.14);
+
   runInstruction(machine, GBC_createT3Instr(GBC_OP_ADD, 0, 1, 2, 3));
   IS_TRUE(regA->type == RT_float);
   IS_TRUE(regA->valf == regB->valf + regC->valf);
@@ -180,31 +190,28 @@ TEST(runSUB, Machine *machine) {
   Register *regC = getRegister(machine, 3);
 
   // uint: 10 - 3 = 7
-  regA->valu = 0;
-  regB->type = RT_uint;
-  regB->valu = 10;
-  regC->type = RT_uint;
-  regC->valu = 3;
+  setFlt(regA, 0.0);
+  setUint(regB, 10);
+  setUint(regC, 3);
+
   runInstruction(machine, GBC_createT3Instr(GBC_OP_SUB, 0, 1, 2, 3));
   IS_TRUE(regA->type == RT_uint);
   IS_TRUE(regA->valu == regB->valu - regC->valu);
 
   // int: 10 - (-3) = 13
-  regA->vali = 0;
-  regB->type = RT_int;
-  regB->vali = 10;
-  regC->type = RT_int;
-  regC->vali = -3;
+  setUint(regA, 0);
+  setInt(regB, 10);
+  setInt(regC, -3);
+
   runInstruction(machine, GBC_createT3Instr(GBC_OP_SUB, 0, 1, 2, 3));
   IS_TRUE(regA->type == RT_int);
   IS_TRUE(regA->vali == regB->vali - regC->vali);
 
   // float: 5.5 - 2.5 = 3.0
-  regA->valf = 0.0;
-  regB->type = RT_float;
-  regB->valf = 5.5;
-  regC->type = RT_float;
-  regC->valf = 2.5;
+  setUint(regA, 0);
+  setFlt(regB, 5.5);
+  setFlt(regC, 2.5);
+
   runInstruction(machine, GBC_createT3Instr(GBC_OP_SUB, 0, 1, 2, 3));
   IS_TRUE(regA->type == RT_float);
   IS_TRUE(regA->valf == regB->valf - regC->valf);
@@ -216,31 +223,28 @@ TEST(runMUL, Machine *machine) {
   Register *regC = getRegister(machine, 3);
 
   // uint: 6 * 7 = 42
-  regA->valu = 0;
-  regB->type = RT_uint;
-  regB->valu = 6;
-  regC->type = RT_uint;
-  regC->valu = 7;
+  setFlt(regA, 0);
+  setUint(regB, 6);
+  setUint(regC, 7);
+
   runInstruction(machine, GBC_createT3Instr(GBC_OP_MUL, 0, 1, 2, 3));
   IS_TRUE(regA->type == RT_uint);
   IS_TRUE(regA->valu == regB->valu * regC->valu);
 
   // int: (-6) * 7 = -42
-  regA->vali = 0;
-  regB->type = RT_int;
-  regB->vali = -6;
-  regC->type = RT_int;
-  regC->vali = 7;
+  setUint(regA, 0);
+  setInt(regB, -6);
+  setInt(regC, 7);
+
   runInstruction(machine, GBC_createT3Instr(GBC_OP_MUL, 0, 1, 2, 3));
   IS_TRUE(regA->type == RT_int);
   IS_TRUE(regA->vali == regB->vali * regC->vali);
 
   // float: 2.5 * 4.0 = 10.0
-  regA->valf = 0.0;
-  regB->type = RT_float;
-  regB->valf = 2.5;
-  regC->type = RT_float;
-  regC->valf = 4.0;
+  setUint(regA, 0);
+  setFlt(regB, 2.5);
+  setFlt(regC, 4.0);
+
   runInstruction(machine, GBC_createT3Instr(GBC_OP_MUL, 0, 1, 2, 3));
   IS_TRUE(regA->type == RT_float);
   IS_TRUE(regA->valf == regB->valf * regC->valf);
@@ -252,31 +256,28 @@ TEST(runDIV, Machine *machine) {
   Register *regC = getRegister(machine, 3);
 
   // uint: 15 / 4 = 3
-  regA->valu = 0;
-  regB->type = RT_uint;
-  regB->valu = 15;
-  regC->type = RT_uint;
-  regC->valu = 4;
+  setFlt(regA, 0);
+  setUint(regB, 15);
+  setUint(regC, 4);
+
   runInstruction(machine, GBC_createT3Instr(GBC_OP_DIV, 0, 1, 2, 3));
   IS_TRUE(regA->type == RT_uint);
   IS_TRUE(regA->valu == regB->valu / regC->valu);
 
   // int: (-15) / 4 = -3
-  regA->vali = 0;
-  regB->type = RT_int;
-  regB->vali = -15;
-  regC->type = RT_int;
-  regC->vali = 4;
+  setUint(regA, 0);
+  setInt(regB, -15);
+  setInt(regC, 4);
+
   runInstruction(machine, GBC_createT3Instr(GBC_OP_DIV, 0, 1, 2, 3));
   IS_TRUE(regA->type == RT_int);
   IS_TRUE(regA->vali == regB->vali / regC->vali);
 
   // float: 7.5 / 2.5 = 3.0
-  regA->valf = 0.0;
-  regB->type = RT_float;
-  regB->valf = 7.5;
-  regC->type = RT_float;
-  regC->valf = 2.5;
+  setUint(regA, 0);
+  setFlt(regB, 7.5);
+  setFlt(regC, 2.5);
+
   runInstruction(machine, GBC_createT3Instr(GBC_OP_DIV, 0, 1, 2, 3));
   IS_TRUE(regA->type == RT_float);
   IS_TRUE(regA->valf == regB->valf / regC->valf);
@@ -288,31 +289,28 @@ TEST(runMOD, Machine *machine) {
   Register *regC = getRegister(machine, 3);
 
   // uint: 15 % 4 = 3
-  regA->valu = 0;
-  regB->type = RT_uint;
-  regB->valu = 15;
-  regC->type = RT_uint;
-  regC->valu = 4;
+  setFlt(regA, 0);
+  setUint(regB, 15);
+  setUint(regC, 4);
+
   runInstruction(machine, GBC_createT3Instr(GBC_OP_MOD, 0, 1, 2, 3));
   IS_TRUE(regA->type == RT_uint);
   IS_TRUE(regA->valu == regB->valu % regC->valu);
 
   // int: (-15) % 4 = -3
-  regA->vali = 0;
-  regB->type = RT_int;
-  regB->vali = -15;
-  regC->type = RT_int;
-  regC->vali = 4;
+  setUint(regA, 0);
+  setInt(regB, -15);
+  setInt(regC, 4);
+
   runInstruction(machine, GBC_createT3Instr(GBC_OP_MOD, 0, 1, 2, 3));
   IS_TRUE(regA->type == RT_int);
   IS_TRUE(regA->vali == regB->vali % regC->vali);
 
   // float: MOD on float should fail
-  regA->valf = 0.0;
-  regB->type = RT_float;
-  regB->valf = 5.5;
-  regC->type = RT_float;
-  regC->valf = 2.0;
+  setUint(regA, 0);
+  setFlt(regB, 5.5);
+  setFlt(regC, 2.0);
+
   IS_NONZERO_EXIT(
       runInstruction(machine, GBC_createT3Instr(GBC_OP_MOD, 0, 1, 2, 3)),
       EXIT_BAD_INSTR);
@@ -323,10 +321,8 @@ TEST(zeroRegNotModifiable, Machine *machine) {
   Register *regB = getRegister(machine, 1);
   Register *regC = getRegister(machine, 2);
 
-  regB->type = RT_uint;
-  regB->valu = 10;
-  regC->type = RT_uint;
-  regC->valu = 5;
+  setUint(regB, 10);
+  setUint(regC, 5);
 
   runInstruction(machine, GBC_createT3Instr(GBC_OP_ADD, 0, 0, 1, 2));
   IS_TRUE(regZero->valu == 0);
@@ -358,8 +354,7 @@ TEST(runSHFTI, Machine *machine) {
   Register *regA = getRegister(machine, 1);
   Register *regB = getRegister(machine, 2);
 
-  regB->type = RT_uint;
-  regB->valu = initial;
+  setUint(regB, initial);
 
   // Check shifts on uint
 
@@ -406,11 +401,8 @@ TEST(runSHFT, Machine *machine) {
   Register *regB = getRegister(machine, 2);
   Register *regC = getRegister(machine, 3);
 
-  regB->type = RT_uint;
-  regB->valu = initial;
-
-  regC->type = RT_uint;
-  regC->valu = 3;
+  setUint(regB, initial);
+  setUint(regC, 3);
 
   // Check shifts on uint
 
@@ -447,6 +439,132 @@ TEST(runSHFT, Machine *machine) {
       EXIT_BAD_INSTR);
 }
 
+TEST(runLT, Machine *machine) {
+  const Instr ltInstr = GBC_createT3Instr(GBC_OP_LT, 0, 1, 2, 0);
+  Register *regA = getRegister(machine, 1);
+  Register *regB = getRegister(machine, 2);
+  Register *rIf = getRegister(machine, GBC_REG_IF);
+
+  rIf->valu = 0;
+  setUint(regA, 5);
+  setUint(regB, 10);
+  runInstruction(machine, ltInstr);
+  IS_TRUE(rIf->valu);
+
+  setUint(regA, 200);
+  runInstruction(machine, ltInstr);
+  IS_FALSE(rIf->valu);
+
+  rIf->valu = 0;
+  setInt(regA, -10);
+  setInt(regB, -5);
+  runInstruction(machine, ltInstr);
+  IS_TRUE(rIf->valu);
+
+  setInt(regA, -3);
+  runInstruction(machine, ltInstr);
+  IS_FALSE(rIf->valu);
+
+  rIf->valu = 0;
+  setFlt(regA, 10.838);
+  setFlt(regB, 199.2333);
+  runInstruction(machine, ltInstr);
+  IS_TRUE(rIf->valu);
+
+  setFlt(regA, 299.9993);
+  runInstruction(machine, ltInstr);
+  IS_FALSE(rIf->valu);
+}
+
+TEST(runLE, Machine *machine) {
+  const Instr leInstr = GBC_createT3Instr(GBC_OP_LE, 0, 1, 2, 0);
+  Register *regA = getRegister(machine, 1);
+  Register *regB = getRegister(machine, 2);
+  Register *rIf = getRegister(machine, GBC_REG_IF);
+
+  rIf->valu = 0;
+  setUint(regA, 5);
+  setUint(regB, 10);
+  runInstruction(machine, leInstr);
+  IS_TRUE(rIf->valu);
+
+  rIf->valu = 0;
+  setUint(regB, 5);
+  runInstruction(machine, leInstr);
+  IS_TRUE(rIf->valu);
+
+  setUint(regA, 200);
+  runInstruction(machine, leInstr);
+  IS_FALSE(rIf->valu);
+
+  rIf->valu = 0;
+  setInt(regA, -10);
+  setInt(regB, -5);
+  runInstruction(machine, leInstr);
+  IS_TRUE(rIf->valu);
+
+  rIf->valu = 0;
+  setInt(regB, -10);
+  runInstruction(machine, leInstr);
+  IS_TRUE(rIf->valu);
+
+  setInt(regA, -3);
+  runInstruction(machine, leInstr);
+  IS_FALSE(rIf->valu);
+
+  rIf->valu = 0;
+  setFlt(regA, 10.838);
+  setFlt(regB, 199.2333);
+  runInstruction(machine, leInstr);
+  IS_TRUE(rIf->valu);
+
+  rIf->valu = 0;
+  setFlt(regB, 10.838);
+  runInstruction(machine, leInstr);
+  IS_TRUE(rIf->valu);
+
+  setFlt(regA, 299.9993);
+  runInstruction(machine, leInstr);
+  IS_FALSE(rIf->valu);
+}
+
+TEST(runEQ, Machine *machine) {
+  const Instr eqInstr = GBC_createT3Instr(GBC_OP_EQ, 0, 1, 2, 0);
+  Register *regA = getRegister(machine, 1);
+  Register *regB = getRegister(machine, 2);
+  Register *rIf = getRegister(machine, GBC_REG_IF);
+
+  rIf->valu = 0;
+  setUint(regA, 5);
+  setUint(regB, 5);
+  runInstruction(machine, eqInstr);
+  IS_TRUE(rIf->valu);
+
+  setUint(regA, 200);
+  runInstruction(machine, eqInstr);
+  IS_FALSE(rIf->valu);
+
+  rIf->valu = 0;
+  setInt(regA, -10);
+  setInt(regB, -10);
+  runInstruction(machine, eqInstr);
+  IS_TRUE(rIf->valu);
+
+  setInt(regA, -3);
+  runInstruction(machine, eqInstr);
+  IS_FALSE(rIf->valu);
+
+  rIf->valu = 0;
+  setFlt(regA, 10.838);
+  setFlt(regB, 10.838);
+  runInstruction(machine, eqInstr);
+  IS_TRUE(rIf->valu);
+
+  setFlt(regA, 299.9993);
+  runInstruction(machine, eqInstr);
+  IS_FALSE(rIf->valu);
+}
+
 int main(int argc, char **argv) {
   INIT(argc, argv);
 
@@ -470,6 +588,10 @@ int main(int argc, char **argv) {
 
   RUN(runSHFTI, machine);
   RUN(runSHFT, machine);
+
+  RUN(runLT, machine);
+  RUN(runLE, machine);
+  RUN(runEQ, machine);
 
   CONCLUDE();
 }

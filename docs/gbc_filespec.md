@@ -454,7 +454,7 @@ Bitshift operations on floats fail with an error.
 ```
 LT 'A 'B        == 'if := 1 if val('A) < val('B)
 LE 'A 'B        == 'if := 1 if val('A) <= val('B)
-LE 'A 'B        == 'if := 1 if val('A) == val('B)
+EQ 'A 'B        == 'if := 1 if val('A) == val('B)
 ```
 
 Performs comparison operations on target registers.

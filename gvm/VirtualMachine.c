@@ -746,10 +746,21 @@ TEST_STATIC void runInstruction(Machine *machine, Instr instr) {
   }
 
   case GBC_OP_MOVE: {
+    Register *regA = instrT2RegA(machine, instr);
+    const Register *regB = instrT2RegB(machine, instr);
+    *regA = *regB;
     break;
   }
 
   case GBC_OP_MOVEI: {
+    Register *regA = instrT1RegA(machine, instr);
+    const uint32_t func = instrFunc(instr);
+    const uint32_t imm = instrT1Imm(instr);
+
+    std_assert(func <= 3, "Invalid func format");
+    std_assert(imm <= UINT16_MAX, "Invalid immediate");
+
+    regA->valu |= (uint64_t)imm << 16 * func;
     break;
   }
 

@@ -621,6 +621,44 @@ TEST(stackOverflow, Machine *machine) {
   IS_NONZERO_EXIT(runInstruction(machine, pushInstr), EXIT_BAD_INSTR);
 }
 
+TEST(runMOVE, Machine *machine) {
+  const Instr moveInstr = GBC_createT2Instr(GBC_OP_MOVE, 0, 1, 2, 0);
+  Register *regA = getRegister(machine, 1);
+  Register *regB = getRegister(machine, 2);
+
+  setUint(regA, 0);
+  setFlt(regB, -33.59e-3);
+  runInstruction(machine, moveInstr);
+  IS_TRUE(regA->type == regB->type);
+  IS_TRUE(regA->valf == regB->valf);
+}
+
+TEST(runMOVEI, Machine *machine) {
+  const Instr moveiInstr0 = GBC_createT1Instr(GBC_OP_MOVEI, 0, 1, 0xAAAA);
+  const Instr moveiInstr1 = GBC_createT1Instr(GBC_OP_MOVEI, 1, 1, 0xBBBB);
+  const Instr moveiInstr2 = GBC_createT1Instr(GBC_OP_MOVEI, 2, 1, 0xCCCC);
+  const Instr moveiInstr3 = GBC_createT1Instr(GBC_OP_MOVEI, 3, 1, 0xDDDD);
+
+  Register *regA = getRegister(machine, 1);
+  setInt(regA, 0); // Test type stays the same
+
+  runInstruction(machine, moveiInstr0);
+  IS_TRUE(regA->type == RT_int);
+  IS_TRUE(regA->valu == 0xAAAA);
+
+  runInstruction(machine, moveiInstr1);
+  IS_TRUE(regA->type == RT_int);
+  IS_TRUE(regA->valu == 0xBBBBAAAA);
+
+  runInstruction(machine, moveiInstr2);
+  IS_TRUE(regA->type == RT_int);
+  IS_TRUE(regA->valu == 0xCCCCBBBBAAAA);
+
+  runInstruction(machine, moveiInstr3);
+  IS_TRUE(regA->type == RT_int);
+  IS_TRUE(regA->valu == 0xDDDDCCCCBBBBAAAA);
+}
+
 int main(int argc, char **argv) {
   INIT(argc, argv);
 
@@ -652,6 +690,9 @@ int main(int argc, char **argv) {
   RUN(runPUSHPOP, machine);
   RUN(stackOverflow, machine);
   RUN(stackUnderflow, machine);
+
+  RUN(runMOVE, machine);
+  RUN(runMOVEI, machine);
 
   CONCLUDE();
 }

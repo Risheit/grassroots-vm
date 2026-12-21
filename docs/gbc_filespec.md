@@ -498,9 +498,9 @@ POP 'E
 ```
 MOVE 'A 'B          == 'A := val('B)
 MOVEI 0 'A IMM:16   == 'A := uint(IMM:16)         ; Inserted into the bottom 16-bits
-MOVEI 1 'A IMM:16   == 'A := uint(IMM:16) << 4    ; Inserted into the lower-middle 16-bits
-MOVEI 2 'A IMM:16   == 'A := uint(IMM:16) << 8    ; Inserted into the upper-middle 16-bits
-MOVEI 3 'A IMM:16   == 'A := uint(IMM:16) << 12   ; Inserted into the upper 16-bits
+MOVEI 1 'A IMM:16   == 'A := uint(IMM:16) << 16   ; Inserted into the lower-middle 16-bits
+MOVEI 2 'A IMM:16   == 'A := uint(IMM:16) << 32   ; Inserted into the upper-middle 16-bits
+MOVEI 3 'A IMM:16   == 'A := uint(IMM:16) << 48   ; Inserted into the upper 16-bits
 ```
 
 Copies an immediate or another register into a register.

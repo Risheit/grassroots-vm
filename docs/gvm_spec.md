@@ -73,9 +73,9 @@ The GVM defines and maps several system calls to memory addresses that can
 be run using the `CALL` GBC instruction. The following table summarizes the
 current set of system calls.
 
-The table defines the bottom 32-bits of each virtual address. All system
-calls have the upper-most 16-bits set to 0x000F, and the upper-middle
-16-bits set to 0.
+The table defines the bottom 4 bytes of each virtual address. All system
+calls have the upper-most 2 bytes set to 0x000F, and the upper-middle
+2 bytes set to 0.
 
 | Definition                                    | Virtual Address | Description                       |
 | --------------------------------------------- | --------------- | --------------------------------- |

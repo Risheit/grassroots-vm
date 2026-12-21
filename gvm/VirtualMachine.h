@@ -24,10 +24,16 @@ void runVirtualMachine(std_file *gbcFile);
 #ifdef TEST_BUILD
 
 // Returns a pointer to the program counter register for read/write access.
+[[nodiscard]]
 MemOffset *getProgramCounter(Machine *machine);
 
 // Returns a reference to a register in the machine.
+[[nodiscard]]
 Register *getRegister(Machine *machine, uint32_t index);
+
+// Returns a reference to the stack offset.
+[[nodiscard]]
+uint32_t *getStackOffset(Machine *machine);
 
 // Reads and consumes a GBC file header from the start of [gbcFile]. Returns
 // the section offsets read. If the header contains an invalid identifier or
@@ -49,6 +55,7 @@ void consumeVersionNumber(std_arena *restrict arena,
 void readCodePage(Machine *machine, MemOffset offset);
 
 // Creates a new virtual machine instance.
+[[nodiscard]]
 Machine *initVirtualMachine(std_file *gbcFile);
 
 // Destroys an existing virtual machine instance.

@@ -8,9 +8,22 @@
 
 // Holds required details to run the VM
 struct Machine {
+  // GBC data
+  GBCOffsets sections;
+
   // Underlying data
   std_arena *buffer; // Machine's storage buffer
   std_file *file;    // Open GBC file
+
+  // Specialized Registers
+  Register *rPc; // Program counter
+  Register *rIf; // Comp results
+  Register *rEc; // Exit code
+
+  // Memory
+  Register registers[GBC_MAX_REGS];
+  Register stack[GVM_STACK_MAX_REGS];
+  uint32_t stackOffset;
 
   // Code handling
   PageIndex
@@ -19,19 +32,10 @@ struct Machine {
   Instr codePages[GBC_MAX_CONCURRENT_PAGES][GBC_MAX_PAGE_INSTRS];
   uint16_t freePage; // Next page in 0-index that is available to be written to.
                      // If this is >= GBC_MAX_PAGE_SZ, then it wraps to 0.
-  bool shouldExit;   // Has program ended?
 
-  // Memory
-  Register registers[GBC_MAX_REGS];
   // TODO: Static data
 
-  // GBC data
-  GBCOffsets sections;
-
-  // Specialized Registers
-  Register *rPc; // Program counter
-  Register *rIf; // Comp results
-  Register *rEc; // Exit code
+  bool shouldExit; // Has program ended?
 };
 
 #define exitBadInstruction(fmt, ...)                                           \
@@ -137,7 +141,7 @@ static inline void *readFileChecked(std_file *file, std_arena *arena, size_t n,
     std_exit(EXIT_FILE_ERR);
   }
 
-  return read.ptr;
+  return read.raw;
 }
 
 TEST_STATIC void consumeIdentifier(std_arena *arena, std_file *gbcFile) {
@@ -196,7 +200,7 @@ static void trimExcessRead(Instr codePage[GBC_MAX_PAGE_INSTRS]) {
   for (size_t i = 0; i < GBC_MAX_PAGE_INSTRS; i++) {
     if (codePage[i] == codeEnd) {
       size_t remainingBuffer = GBC_MAX_PAGE_SZ - (i * sizeof(Instr));
-      std_memset((std_szptr){.ptr = codePage + i, .size = remainingBuffer}, 0);
+      std_memset(codePage + i, 0, remainingBuffer);
       return;
     }
   }
@@ -247,13 +251,10 @@ TEST_STATIC Machine *initVirtualMachine(std_file *gbcFile) {
   machine->file = gbcFile;
   machine->shouldExit = false;
 
-  std_memset((std_szptr){.ptr = machine->codePages,
-                         .size = GBC_MAX_CONCURRENT_PAGES * GBC_MAX_PAGE_SZ},
-             0);
+  std_memset(machine->codePages, 0, GBC_MAX_CONCURRENT_PAGES * GBC_MAX_PAGE_SZ);
   machine->freePage = 0;
-  std_memset((std_szptr){.ptr = machine->codePageIndex,
-                         .size = GBC_MAX_CONCURRENT_PAGES * sizeof(PageIndex)},
-             -1);
+  std_memset(machine->codePageIndex, -1,
+             GBC_MAX_CONCURRENT_PAGES * sizeof(PageIndex));
 
   machine->sections = parseHeader(gbcFile);
   machine->rPc = &machine->registers[GBC_REG_PC];
@@ -261,9 +262,11 @@ TEST_STATIC Machine *initVirtualMachine(std_file *gbcFile) {
   machine->rEc = &machine->registers[GBC_REG_EC];
 
   // Set all registers to 0 as unsigned int (type 0)
-  std_memset((std_szptr){.size = GBC_MAX_REGS * sizeof(Register),
-                         .ptr = machine->registers},
-             0);
+  std_memset(machine->registers, 0, GBC_MAX_REGS * sizeof(Register));
+
+  // Initialize empty stack
+  std_memset(machine->stack, 0, GVM_STACK_SIZE);
+  machine->stackOffset = 0;
 
   // Initialize program counter to start of file
   machine->rPc->valu = machine->sections.codeSection;
@@ -327,6 +330,28 @@ TEST_HELPER Register *getRegister(Machine *machine, uint32_t index) {
   return &machine->registers[index];
 }
 
+TEST_HELPER uint32_t *getStackOffset(Machine *machine) {
+  return &machine->stackOffset;
+}
+
+static void pushRegisterToStack(Machine *machine, const Register *reg) {
+  if (machine->stackOffset >= GVM_STACK_MAX_REGS) {
+    exitBadInstruction("Stack overflow when pushing to stack");
+  }
+
+  machine->stack[machine->stackOffset] = *reg;
+  machine->stackOffset++;
+}
+
+static void popRegisterFromStack(Machine *machine, Register *out) {
+  if (machine->stackOffset <= 0) {
+    exitBadInstruction("Stack underflow when popping from stack");
+  }
+
+  machine->stackOffset--;
+  *out = machine->stack[machine->stackOffset];
+}
+
 TEST_STATIC void runInstruction(Machine *machine, Instr instr) {
   // Small shared memory scratch arena
   static std_arena *scratch = nullptr;
@@ -353,8 +378,10 @@ TEST_STATIC void runInstruction(Machine *machine, Instr instr) {
     break;
   }
 
-  case GBC_OP_LOAD:
+  case GBC_OP_LOAD: {
+    // TODO
     break;
+  }
 
   case GBC_OP_JUMP: {
     const uint32_t func = instrFunc(instr);
@@ -541,6 +568,7 @@ TEST_STATIC void runInstruction(Machine *machine, Instr instr) {
     regA->type = regB->type;
     break;
   }
+
   case GBC_OP_XOR: {
     Register *regA = instrT3RegA(machine, instr);
     const Register *regB = instrT3RegB(machine, instr);
@@ -680,6 +708,7 @@ TEST_STATIC void runInstruction(Machine *machine, Instr instr) {
 
     break;
   }
+
   case GBC_OP_EQ: {
     const Register *regA = instrT3RegA(machine, instr);
     const Register *regB = instrT3RegB(machine, instr);
@@ -698,23 +727,44 @@ TEST_STATIC void runInstruction(Machine *machine, Instr instr) {
 
     break;
   }
-  case GBC_OP_PUSH:
+
+  case GBC_OP_PUSH: {
+    const Register *regA = instrT1RegA(machine, instr);
+    pushRegisterToStack(machine, regA);
     break;
-  case GBC_OP_POP:
+  }
+
+  case GBC_OP_POP: {
+    Register *regA = instrT1RegA(machine, instr);
+    popRegisterFromStack(machine, regA);
     break;
-  case GBC_OP_CALL:
+  }
+
+  case GBC_OP_CALL: {
+    // TODO
     break;
-  case GBC_OP_MOVE:
+  }
+
+  case GBC_OP_MOVE: {
     break;
-  case GBC_OP_MOVEI:
+  }
+
+  case GBC_OP_MOVEI: {
     break;
-  case GBC_OP_TYPE:
+  }
+
+  case GBC_OP_TYPE: {
     break;
-  case GBC_OP_EXIT:
+  }
+
+  case GBC_OP_EXIT: {
     break;
-  default:
+  }
+
+  default: {
     exitBadInstruction("Invalid GBC Opcode %d", instrOpcode(instr));
     break;
+  }
   }
 
   // Cleanup: Ensure machine state is valid after an instruction is run

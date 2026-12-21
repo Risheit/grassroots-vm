@@ -24,6 +24,10 @@ typedef uint32_t Instr;
 // pages)
 typedef int64_t PageIndex;
 
+// Max stack size in bytes for VM
+#define GVM_STACK_SIZE (1 * 1000 * 1000)
+#define GVM_STACK_MAX_REGS (GVM_STACK_SIZE / sizeof(Register))
+
 // Read identifier as int64_t little-endian
 #define GBC_IDENT 0x0A1A0D0A434247F7LL
 

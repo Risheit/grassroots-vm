@@ -565,6 +565,62 @@ TEST(runEQ, Machine *machine) {
   IS_FALSE(rIf->valu);
 }
 
+TEST(runPUSHPOP, Machine *machine) {
+  const Instr pushInstr = GBC_createT1Instr(GBC_OP_PUSH, 0, 1, 0);
+  const Instr popInstr = GBC_createT1Instr(GBC_OP_POP, 0, 1, 0);
+
+  const double expectedFloatVal = -0.144423f;
+  const int64_t expectedIntVal = -33421;
+  const uint64_t expectedUintVal = 883421;
+
+  Register *regA = getRegister(machine, 1);
+  uint32_t *stackOffset = getStackOffset(machine);
+  *stackOffset = 0;
+
+  setFlt(regA, expectedFloatVal);
+  runInstruction(machine, pushInstr);
+  IS_TRUE(*stackOffset == 1);
+
+  setUint(regA, expectedUintVal);
+  runInstruction(machine, pushInstr);
+  IS_TRUE(*stackOffset == 2);
+
+  setInt(regA, expectedIntVal);
+  runInstruction(machine, pushInstr);
+  IS_TRUE(*stackOffset == 3);
+
+  setUint(regA, 0);
+  runInstruction(machine, popInstr);
+  IS_TRUE(regA->type == RT_int);
+  IS_TRUE(regA->vali == expectedIntVal);
+
+  setFlt(regA, 0); // Different register type
+  runInstruction(machine, popInstr);
+  IS_TRUE(regA->type == RT_uint);
+  IS_TRUE(regA->valu == expectedUintVal);
+
+  setUint(regA, 0);
+  runInstruction(machine, popInstr);
+  IS_TRUE(regA->type == RT_float);
+  IS_TRUE(regA->valf == expectedFloatVal);
+}
+
+TEST(stackUnderflow, Machine *machine) {
+  const Instr popInstr = GBC_createT1Instr(GBC_OP_POP, 0, 1, 0);
+  uint32_t *stackOffset = getStackOffset(machine);
+  *stackOffset = 0;
+
+  IS_NONZERO_EXIT(runInstruction(machine, popInstr), EXIT_BAD_INSTR);
+}
+
+TEST(stackOverflow, Machine *machine) {
+  const Instr pushInstr = GBC_createT1Instr(GBC_OP_PUSH, 0, 1, 0);
+  uint32_t *stackOffset = getStackOffset(machine);
+  *stackOffset = GVM_STACK_MAX_REGS;
+
+  IS_NONZERO_EXIT(runInstruction(machine, pushInstr), EXIT_BAD_INSTR);
+}
+
 int main(int argc, char **argv) {
   INIT(argc, argv);
 
@@ -592,6 +648,10 @@ int main(int argc, char **argv) {
   RUN(runLT, machine);
   RUN(runLE, machine);
   RUN(runEQ, machine);
+
+  RUN(runPUSHPOP, machine);
+  RUN(stackOverflow, machine);
+  RUN(stackUnderflow, machine);
 
   CONCLUDE();
 }

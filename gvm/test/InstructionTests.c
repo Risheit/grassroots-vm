@@ -664,7 +664,7 @@ TEST(runTYPE, Machine *machine) {
   const Instr typeInstrInt = GBC_createT3Instr(GBC_OP_TYPE, 1, 1, 2, 0);
   const Instr typeInstrFlt = GBC_createT3Instr(GBC_OP_TYPE, 2, 1, 2, 0);
   const Instr typeInstrBad = GBC_createT3Instr(GBC_OP_TYPE, 3, 1, 2, 0);
-  
+
   Register *regA = getRegister(machine, 1);
   Register *regB = getRegister(machine, 2);
 
@@ -686,6 +686,15 @@ TEST(runTYPE, Machine *machine) {
   IS_TRUE(regA->valu == regB->valu);
 
   IS_NONZERO_EXIT(runInstruction(machine, typeInstrBad), EXIT_BAD_INSTR);
+}
+
+TEST(runEXIT, Machine *machine) {
+  const Instr exitInstr = GBC_createT1Instr(GBC_OP_EXIT, 0, 0, 0);
+  bool *shouldExit = getExitState(machine);
+
+  *shouldExit = false;
+  runInstruction(machine, exitInstr);
+  IS_TRUE(*shouldExit);
 }
 
 int main(int argc, char **argv) {
@@ -723,6 +732,10 @@ int main(int argc, char **argv) {
   RUN(runMOVE, machine);
   RUN(runMOVEI, machine);
   RUN(runTYPE, machine);
+
+  bool *shouldExit = getExitState(machine);
+  RUN(runEXIT, machine);
+  *shouldExit = false; // Reset exit state
 
   CONCLUDE();
 }

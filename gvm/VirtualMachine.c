@@ -40,7 +40,7 @@ struct Machine {
 
 #define printGVMError(fmt, ...)                                                \
   std_eprintf((fmt)__VA_OPT__(, ) __VA_ARGS__);                                \
-  std_eprintf(" in %s at location %p\n",                                    \
+  std_eprintf(" in %s at location %p\n",                                       \
               std_buf(std_file_name(machine->file)),                           \
               (void *)machine->rPc->valu)
 
@@ -341,6 +341,10 @@ TEST_HELPER Register *getRegister(Machine *machine, uint32_t index) {
 
 TEST_HELPER uint32_t *getStackOffset(Machine *machine) {
   return &machine->stackOffset;
+}
+
+TEST_HELPER bool *getExitState(Machine *machine) {
+  return &machine->shouldExit;
 }
 
 static void pushRegisterToStack(Machine *machine, const Register *reg) {
@@ -800,6 +804,7 @@ TEST_STATIC void runInstruction(Machine *machine, Instr instr) {
   }
 
   case GBC_OP_EXIT: {
+    machine->shouldExit = true;
     break;
   }
 

@@ -35,6 +35,10 @@ Register *getRegister(Machine *machine, uint32_t index);
 [[nodiscard]]
 uint32_t *getStackOffset(Machine *machine);
 
+// Returns a reference to the exit status of the machine (true if it should exit).
+[[nodiscard]]
+bool *getExitState(Machine *machine);
+
 // Reads and consumes a GBC file header from the start of [gbcFile]. Returns
 // the section offsets read. If the header contains an invalid identifier or
 // version number, this function exits with the program with an error.

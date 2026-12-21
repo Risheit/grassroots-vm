@@ -13,6 +13,7 @@ typedef struct Machine Machine;
 typedef struct {
   MemOffset linkTable;   // lt_off
   MemOffset codeSection; // code_off
+  MemOffset codeSectionEnd; // Kept in GVM to make bounds checks easier.
   MemOffset typeTable;   // type_off
   MemOffset dataSection; // data_off
 } GBCOffsets;
@@ -54,9 +55,9 @@ void consumeIdentifier(std_arena *restrict arena, std_file *restrict gbcFile);
 void consumeVersionNumber(std_arena *restrict arena,
                           std_file *restrict gbcFile);
 
-// Reads up to GBC_MAX_PAGE_SZ instructions or until end of
-// code section into memory.
-void readCodePage(Machine *machine, MemOffset offset);
+// Reads up to GBC_MAX_PAGE_SZ instructions from the code page 
+// at index [absPageIndex] in the code section.
+void readCodePage(Machine *machine, PageIndex absPageIndex);
 
 // Creates a new virtual machine instance.
 [[nodiscard]]

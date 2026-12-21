@@ -178,14 +178,35 @@ TEST_STATIC void consumeVersionNumber(std_arena *arena, std_file *gbcFile) {
 
 TEST_STATIC GBCOffsets consumeSectionOffsets(std_arena *arena,
                                              std_file *gbcFile) {
-  MemOffset *readOffsets =
+  const MemOffset *readOffsets =
       readFileChecked(gbcFile, arena, 4, sizeof(MemOffset));
-  return (GBCOffsets){
+  GBCOffsets offsets = {
       .linkTable = readOffsets[0],
       .codeSection = readOffsets[1],
       .typeTable = readOffsets[2],
       .dataSection = readOffsets[3],
   };
+
+  // link table < code section < type table < data section
+  // Everything except code section is optional (is 0).
+  if (offsets.codeSection == 0 ||
+      (offsets.linkTable > 0 && offsets.linkTable >= offsets.codeSection) ||
+      (offsets.typeTable > 0 && offsets.codeSection >= offsets.typeTable) ||
+      (offsets.dataSection > 0 && offsets.codeSection >= offsets.dataSection) ||
+      (offsets.dataSection > 0 && offsets.typeTable >= offsets.dataSection)) {
+    std_eprintf("Invalid GBC Headers.\n");
+    std_exit(EXIT_FILE_ERR);
+  }
+
+  offsets.codeSectionEnd =
+      0xFFFFFFFFFFFFFFFF; // No upper bound to code section.
+  if (offsets.typeTable > 0) {
+    offsets.codeSectionEnd = offsets.typeTable;
+  } else if (offsets.dataSection > 0) {
+    offsets.codeSectionEnd = offsets.dataSection;
+  }
+
+  return offsets;
 }
 
 static GBCOffsets parseHeader(std_file *gbcFile) {
@@ -201,31 +222,32 @@ static GBCOffsets parseHeader(std_file *gbcFile) {
   return offsets;
 }
 
-// Clears any data after an end marker read (0x0000 0000) to prevent private
-// data from being read.
+// Clears any data after an end marker read (0x0000 0000) to prevent
+// data from being read as code.
 static void trimExcessRead(Instr codePage[GBC_MAX_PAGE_INSTRS]) {
   uint32_t codeEnd = 0; // 0x0000 0000
 
   for (size_t i = 0; i < GBC_MAX_PAGE_INSTRS; i++) {
     if (codePage[i] == codeEnd) {
       size_t remainingBuffer = GBC_MAX_PAGE_SZ - (i * sizeof(Instr));
-      std_memset(codePage + i, 0, remainingBuffer);
+      // Keep end marker in code page
+      std_memset(codePage + i + 1, 0xDD, remainingBuffer);
       return;
     }
   }
 }
 
-TEST_STATIC void readCodePage(Machine *machine, MemOffset offset) {
+TEST_STATIC void readCodePage(Machine *machine, PageIndex absPageIndex) {
   // Steps:
-  //  - Calculate which code page offset is on: page = floor(offset /
-  //  GBC_MAX_PAGE_SZ)
   //  - Calculate starting offset of the code page in that file.
   //  - Read GBC_MAX_PAGE_SZ bytes from that offset or until 0x0000 0000 is
   //  read.
   //  - Increase freePage by 1 or reset it to 0 (if > GBC_MAX_CONCURRENT_PAGES).
 
-  PageIndex absPageIndex = (PageIndex)(offset / GBC_MAX_PAGE_SZ);
-  MemOffset pageOffsetInFile = (MemOffset)(GBC_MAX_PAGE_SZ * absPageIndex) +
+  std_assert(absPageIndex >= 0, "invalid code page read at %llu",
+             machine->rPc->valu);
+
+  MemOffset pageOffsetInFile = (GBC_MAX_PAGE_SZ * (MemOffset)absPageIndex) +
                                machine->sections.codeSection;
 
   // Read page from file
@@ -235,7 +257,8 @@ TEST_STATIC void readCodePage(Machine *machine, MemOffset offset) {
                      GBC_MAX_PAGE_INSTRS, sizeof(Instr));
 
   if (read < GBC_MAX_PAGE_INSTRS && std_file_err(machine->file) != FERR_EOF) {
-    std_eprintf("Failed to read GBC file!\n");
+    std_eprintf("Failed to read GBC file %s!\n",
+                std_buf(std_file_name(machine->file)));
     std_exit(EXIT_FILE_ERR);
   } else if (std_file_err(machine->file) == FERR_EOF) { // Ignore EOF
     std_file_reset_err(machine->file);
@@ -284,8 +307,7 @@ TEST_STATIC Machine *initVirtualMachine(std_file *gbcFile) {
     std_exit(EXIT_FILE_ERR);
   }
 
-  readCodePage(machine,
-               machine->rPc->valu); // Load first code page into memory
+  readCodePage(machine, 0); // Load first code page into memory
 
   return machine;
 }
@@ -294,6 +316,8 @@ TEST_STATIC void destroyVirtualMachine(Machine *machine) {
   std_arena_destroy(machine->buffer);
 }
 
+// Get the currently loaded code page located in the index [absPageIndex]
+// within the loaded GBC file code section.
 static Instr *getLoadedCodePage(Machine *machine, PageIndex absPageIndex) {
   for (PageIndex i = 0; i < GBC_MAX_CONCURRENT_PAGES; i++) {
     if (machine->codePageIndex[i] == absPageIndex) {
@@ -312,15 +336,22 @@ TEST_STATIC Instr consumeNextInstruction(Machine *machine) {
   //    current code pages loaded in to find the correct one.
   //  MemIndex = (RelOffset % PG_SIZE) / sizeof(Instr)
 
-  const MemOffset relOffset =
-      machine->rPc->valu - machine->sections.codeSection;
+  MemOffset pc = machine->rPc->valu;
+
+  if (pc < machine->sections.codeSection ||
+      pc >= machine->sections.codeSectionEnd) {
+    std_eprintf("Program counter out of program code bounds at %p.\n",
+                (void *)pc);
+    std_exit(EXIT_MEM_ERR);
+  }
+
+  const MemOffset relOffset = pc - machine->sections.codeSection;
   const PageIndex absPageIndex = (PageIndex)(relOffset / GBC_MAX_PAGE_SZ);
 
   Instr *page = getLoadedCodePage(machine, absPageIndex);
   if (!page) { // Page not loaded in memory
-    readCodePage(machine, machine->rPc->valu);
+    readCodePage(machine, absPageIndex);
     page = getLoadedCodePage(machine, absPageIndex);
-
     std_assert(page != nullptr, "pc out of section bounds at %llu",
                machine->rPc->valu);
   }
@@ -809,7 +840,13 @@ TEST_STATIC void runInstruction(Machine *machine, Instr instr) {
   }
 
   default: {
-    exitBadInstruction("Invalid GBC Opcode %d", instrOpcode(instr));
+    if (instr == 0) { // End marker
+      machine->shouldExit = true;
+    } else {
+      exitBadInstruction("Invalid GBC Opcode 0x%x for instruction 0x%x",
+                         instrOpcode(instr), instr);
+    }
+
     break;
   }
   }

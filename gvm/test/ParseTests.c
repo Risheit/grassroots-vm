@@ -58,7 +58,7 @@ TEST(consumePastPageBoundary, std_arena *arena) {
   Machine *machine = initVirtualMachine(file);
 
   // Put program counter at page boundary
-  *getProgramCounter(machine) += GBC_MAX_PAGE_SZ - sizeof(Instr);
+  *getProgramCounter(machine) = GBC_MAX_PAGE_SZ - sizeof(Instr);
 
   Instr instr = consumeNextInstruction(machine);
   IS_TRUE(instr == bigFileInstr);

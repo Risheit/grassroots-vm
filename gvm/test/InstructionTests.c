@@ -688,13 +688,23 @@ TEST(runTYPE, Machine *machine) {
   IS_NONZERO_EXIT(runInstruction(machine, typeInstrBad), EXIT_BAD_INSTR);
 }
 
-TEST(runEXIT, Machine *machine) {
+TEST(exitCorrectly, Machine *machine) {
   const Instr exitInstr = GBC_createT1Instr(GBC_OP_EXIT, 0, 0, 0);
+  const Instr endMarker = 0;
+
   bool *shouldExit = getExitState(machine);
 
   *shouldExit = false;
   runInstruction(machine, exitInstr);
   IS_TRUE(*shouldExit);
+  *shouldExit = false;
+  runInstruction(machine, endMarker);
+  IS_TRUE(*shouldExit);
+}
+
+TEST(runBadInstr, Machine *machine) {
+  const Instr badInstr = 0xDDDDDDDD;
+  IS_NONZERO_EXIT(runInstruction(machine, badInstr), EXIT_BAD_INSTR);
 }
 
 int main(int argc, char **argv) {
@@ -734,8 +744,10 @@ int main(int argc, char **argv) {
   RUN(runTYPE, machine);
 
   bool *shouldExit = getExitState(machine);
-  RUN(runEXIT, machine);
+  RUN(exitCorrectly, machine);
   *shouldExit = false; // Reset exit state
+
+  RUN(runBadInstr, machine);
 
   CONCLUDE();
 }

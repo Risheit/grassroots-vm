@@ -40,6 +40,7 @@ typedef int64_t PageIndex;
 #define EXIT_BAD_ARGS 1  // Invalid arguments given to program
 #define EXIT_FILE_ERR 2  // Error when parsing or reading file
 #define EXIT_BAD_INSTR 3 // Invalid instruction given
+#define EXIT_MEM_ERR 4   // Memory error in GVM
 
 #define GBC_MAX_PAGE_SZ 8192 // In bytes
 #define GBC_MAX_CONCURRENT_PAGES 2

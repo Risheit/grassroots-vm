@@ -610,7 +610,7 @@ TEST(stackUnderflow, Machine *machine) {
   uint32_t *stackOffset = getStackOffset(machine);
   *stackOffset = 0;
 
-  IS_NONZERO_EXIT(runInstruction(machine, popInstr), EXIT_BAD_INSTR);
+  IS_NONZERO_EXIT(runInstruction(machine, popInstr), EXIT_MEM_ERR);
 }
 
 TEST(stackOverflow, Machine *machine) {
@@ -618,7 +618,7 @@ TEST(stackOverflow, Machine *machine) {
   uint32_t *stackOffset = getStackOffset(machine);
   *stackOffset = GVM_STACK_MAX_REGS;
 
-  IS_NONZERO_EXIT(runInstruction(machine, pushInstr), EXIT_BAD_INSTR);
+  IS_NONZERO_EXIT(runInstruction(machine, pushInstr), EXIT_MEM_ERR);
 }
 
 TEST(runMOVE, Machine *machine) {
@@ -659,6 +659,35 @@ TEST(runMOVEI, Machine *machine) {
   IS_TRUE(regA->valu == 0xDDDDCCCCBBBBAAAA);
 }
 
+TEST(runTYPE, Machine *machine) {
+  const Instr typeInstrUint = GBC_createT3Instr(GBC_OP_TYPE, 0, 1, 2, 0);
+  const Instr typeInstrInt = GBC_createT3Instr(GBC_OP_TYPE, 1, 1, 2, 0);
+  const Instr typeInstrFlt = GBC_createT3Instr(GBC_OP_TYPE, 2, 1, 2, 0);
+  const Instr typeInstrBad = GBC_createT3Instr(GBC_OP_TYPE, 3, 1, 2, 0);
+  
+  Register *regA = getRegister(machine, 1);
+  Register *regB = getRegister(machine, 2);
+
+  setUint(regB, 0xDDDDCCCCBBBBAAAA);
+
+  setUint(regA, 0);
+  runInstruction(machine, typeInstrInt);
+  IS_TRUE(regA->type == RT_int);
+  IS_TRUE(regA->vali == regB->vali);
+
+  setUint(regA, 0);
+  runInstruction(machine, typeInstrFlt);
+  IS_TRUE(regA->type == RT_float);
+  IS_TRUE(regA->valf == regB->valf);
+
+  setInt(regA, 0);
+  runInstruction(machine, typeInstrUint);
+  IS_TRUE(regA->type == RT_uint);
+  IS_TRUE(regA->valu == regB->valu);
+
+  IS_NONZERO_EXIT(runInstruction(machine, typeInstrBad), EXIT_BAD_INSTR);
+}
+
 int main(int argc, char **argv) {
   INIT(argc, argv);
 
@@ -693,6 +722,7 @@ int main(int argc, char **argv) {
 
   RUN(runMOVE, machine);
   RUN(runMOVEI, machine);
+  RUN(runTYPE, machine);
 
   CONCLUDE();
 }

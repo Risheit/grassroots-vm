@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# Runs listed test files.
+TEST_FILES=(
+  InstructionTests
+  ParseTests
+  ReadTests
+)
+
+cd "$(dirname "$0")"
+
+BIN="./build/bin/test"
+if [[ ! -x "$BIN" ]]; then
+  echo "error: $BIN not found. Build the project first." >&2
+  exit 1
+fi
+
+RUN_FILES=()
+for name in "${TEST_FILES[@]}"; do
+  path="./build/bin/$name"
+  if [[ ! -f "$path" ]]; then
+    echo "error: missing test file $path" >&2
+    exit 1
+  fi
+  RUN_FILES+=("$path")
+done
+
+exec "$BIN" "$@" "${RUN_FILES[@]}"

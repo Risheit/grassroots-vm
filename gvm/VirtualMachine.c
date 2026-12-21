@@ -38,10 +38,19 @@ struct Machine {
   bool shouldExit; // Has program ended?
 };
 
-#define exitBadInstruction(fmt, ...)                                           \
+#define printGVMError(fmt, ...)                                                \
   std_eprintf((fmt)__VA_OPT__(, ) __VA_ARGS__);                                \
-  std_eprintf(" at location %p\n", (void *)machine->rPc->valu);                \
+  std_eprintf(" in %s at location %p\n",                                    \
+              std_buf(std_file_name(machine->file)),                           \
+              (void *)machine->rPc->valu)
+
+#define exitBadInstruction(fmt, ...)                                           \
+  printGVMError((fmt)__VA_OPT__(, ) __VA_ARGS__);                              \
   std_exit(EXIT_BAD_INSTR)
+
+#define exitMemError(fmt, ...)                                                 \
+  printGVMError((fmt)__VA_OPT__(, ) __VA_ARGS__);                              \
+  std_exit(EXIT_MEM_ERR)
 
 [[nodiscard]] static inline uint32_t instrOpcode(Instr instr) {
   return instr & GBC_OPCODE_MASK;
@@ -336,7 +345,7 @@ TEST_HELPER uint32_t *getStackOffset(Machine *machine) {
 
 static void pushRegisterToStack(Machine *machine, const Register *reg) {
   if (machine->stackOffset >= GVM_STACK_MAX_REGS) {
-    exitBadInstruction("Stack overflow when pushing to stack");
+    exitMemError("Stack overflow when pushing to stack");
   }
 
   machine->stack[machine->stackOffset] = *reg;
@@ -345,7 +354,7 @@ static void pushRegisterToStack(Machine *machine, const Register *reg) {
 
 static void popRegisterFromStack(Machine *machine, Register *out) {
   if (machine->stackOffset <= 0) {
-    exitBadInstruction("Stack underflow when popping from stack");
+    exitMemError("Stack underflow when popping from stack");
   }
 
   machine->stackOffset--;
@@ -765,6 +774,28 @@ TEST_STATIC void runInstruction(Machine *machine, Instr instr) {
   }
 
   case GBC_OP_TYPE: {
+    Register *regA = instrT3RegA(machine, instr);
+    const Register *regB = instrT3RegB(machine, instr);
+    const uint32_t func = instrFunc(instr);
+
+    regA->valu = regB->valu;
+    switch (func) {
+    case 0:
+      regA->type = RT_uint;
+      break;
+    case 1:
+      regA->type = RT_int;
+      break;
+    case 2:
+      regA->type = RT_float;
+      break;
+    case 3:
+      exitBadInstruction(
+          "Attempted to set invalid register type running TYPE with func %d",
+          func);
+      break;
+    }
+
     break;
   }
 
